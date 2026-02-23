@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Calendar with API Events</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #f2f4f8;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .app {
+    width: 360px;
+    background: white;
+    border-radius: 16px;
+    padding: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: #4CAF50;
+    color: white;
+  }
+
+  .month-year {
+    font-weight: bold;
+  }
+
+  .days, .dates {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+  }
+
+  .days div {
+    font-weight: bold;
+    padding: 6px 0;
+  }
+
+  .dates div {
+    padding: 10px 0;
+    margin: 2px;
+    border-radius: 8px;
+    position: relative;
+  }
+
+  .today {
+    background: #4CAF50;
+    color: white;
+    font-weight: bold;
+  }
+
+  .event-dot {
+    width: 6px;
+    height: 6px;
+    background: red;
+    border-radius: 50%;
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .event-box {
+    margin-top: 12px;
+    max-height: 140px;
+    overflow-y: auto;
+    border-top: 1px solid #ddd;
+    padding-top: 8px;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <button onclick="changeMonth(-1)">◀</button>
+    <div class="month-year" id="monthYear"></div>
+    <button onclick="changeMonth(1)">▶</button>
+  </div>
+
+  <div class="days">
+    <div>Sun</div><div>Mon</div><div>Tue</div>
+    <div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+  </div>
+
+  <div class="dates" id="dates"></div>
+
+  <h4 id="selectedDateText">Holiday Events</h4>
+  <div class="event-box" id="eventBox">Loading events...</div>
+</div>
+
+<script>
+const API_KEY = 'https://calendarific.com/api/v2'// 🔑 replace
+const COUNTRY = "IN";
+
+let currentDate = new Date();
+let holidays = {};
+
+const datesEl = document.getElementById("dates");
+const monthYear = document.getElementById("monthYear");
+const eventBox = document.getElementById("eventBox");
+
+// 📡 fetch holidays
+async function loadHolidays(year) {
+  try {
+    const res = await fetch(
+      `https://calendarific.com/api/v2/holidays?api_key=${API_KEY}&country=${COUNTRY}&year=${year}`
+    );
+    const data = await res.json();
+
+    holidays = {};
+
+    data.response.holidays.forEach(h => {
+      holidays[h.date.iso] = h.name;
+    });
+
+    renderCalendar();
+  } catch (err) {
+    eventBox.textContent = "Failed to load events";
+  }
+}
+
+function renderCalendar() {
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const lastDate = new Date(year, month + 1, 0).getDate();
+
+  monthYear.textContent = currentDate.toLocaleString("default", {
+    month: "long",
+    year: "numeric"
+  });
+
+  datesEl.innerHTML = "";
+
+  const today = new Date();
+
+  for (let i = 0; i < firstDay; i++) {
+    datesEl.innerHTML += "<div></div>";
+  }
+
+  for (let day = 1; day <= lastDate; day++) {
+    const iso = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    const div = document.createElement("div");
+    div.textContent = day;
+
+    if (
+      day === today.getDate() &&
+      month === today.getMonth() &&
+      year === today.getFullYear()
+    ) div.classList.add("today");
+
+    if (holidays[iso]) {
+      const dot = document.createElement("div");
+      dot.className = "event-dot";
+      div.appendChild(dot);
+      div.onclick = () => showHoliday(iso);
+    }
+
+    datesEl.appendChild(div);
+  }
+}
+
+function showHoliday(date) {
+  eventBox.textContent = holidays[date];
+}
+
+function changeMonth(step) {
+  currentDate.setMonth(currentDate.getMonth() + step);
+  loadHolidays(currentDate.getFullYear());
+}
+
+// initial load
+loadHolidays(currentDate.getFullYear());
+</script>
+
+</body>
+</html>
